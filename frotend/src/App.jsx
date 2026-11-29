@@ -7,7 +7,7 @@ import  InterviewPreparation  from "./pages/InterviewPreparation"
 
 function App() {
   return (
-<BrowserRouter>
+<BrowserRouter basename={import.meta.env.BASE_URL}>
 
 
 
