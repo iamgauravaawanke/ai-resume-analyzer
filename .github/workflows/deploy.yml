@@ -1,9 +1,10 @@
-name: Deploy Frontend to GitHub Pages
+name: Build Backend and Deploy Frontend
 
 on:
   push:
     branches: [main]
     paths:
+      - "backend/**"
       - "frotend/**"
       - ".github/workflows/deploy.yml"
   workflow_dispatch:
@@ -18,9 +19,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build frontend
+  backend-build:
+    name: Backend build and validation
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Poetry
+        run: pipx install poetry
+
+      - name: Install backend dependencies
+        run: poetry install --no-root --no-interaction --no-ansi
+
+      - name: Compile Python source
+        run: poetry run python -m compileall -q app
+
+  frontend-build:
+    name: Frontend lint and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frotend
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -32,16 +60,13 @@ jobs:
           cache: npm
           cache-dependency-path: frotend/package-lock.json
 
-      - name: Install dependencies
-        working-directory: frotend
+      - name: Install frontend dependencies
         run: npm ci
 
       - name: Run Oxlint
-        working-directory: frotend
         run: npm run lint
 
       - name: Build frontend
-        working-directory: frotend
         run: npm run build
 
       - name: Configure GitHub Pages
@@ -52,13 +77,13 @@ jobs:
         with:
           path: frotend/dist
 
-  deploy:
-    name: Deploy to GitHub Pages
+  deploy-frontend:
+    name: Deploy frontend to GitHub Pages
+    runs-on: ubuntu-latest
+    needs: [backend-build, frontend-build]
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
